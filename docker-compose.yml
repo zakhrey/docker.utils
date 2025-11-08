@@ -1,0 +1,64 @@
+networks:
+  default:
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.10.0.0/25
+
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_DB: zakhrey
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data1
+
+  rabbitmq:
+    image: rabbitmq:3.10.7-management
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: root
+      RABBITMQ_DEFAULT_PASS: root
+
+  minio:
+    image: minio/minio:RELEASE.2024-03-30T09-41-56Z
+    container_name: minio
+    environment:
+      - MINIO_ROOT_USER=12345678
+      - MINIO_ROOT_PASSWORD=12345678
+    command: server ~/minio --console-address :9090
+    ports:
+      - '9090:9090'
+      - '9000:9000'
+    volumes:
+      - minio_data:/minio
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.51 # At least 1.35 if you want to have enabled collector
+    container_name: jaeger
+    environment:
+      - COLLECTOR_ZIPKIN_HOST_PORT=:9411
+      - COLLECTOR_OTLP_ENABLED=true
+    ports: # Some ports are optional or deprecated, but we still let them be here as it's a general snippet
+      - "5775:5775/udp" # agent accept zipkin.thrift over compact thrift protocol (deprecated, used by legacy clients only)
+      - "6831:6831/udp" # agent accept jaeger.thrift over compact thrift protocol
+      - "6832:6832/udp" # agent accept jaeger.thrift over binary thrift protocol
+      - "5778:5778" # agent serve configs
+      - "0.0.0.0:16686:16686" # query serve frontend (Jaeger UI)
+      - "14268:14268" # collector accept jaeger.thrift directly from clients
+      - "14250:14250" # collector accept model.proto
+      - "9411:9411" # collector Zipkin compatible endpoint (optional)
+      - "4317:4317" # OTLP collector grpc
+      - "4318:4318" # OTLP collector http
+
+volumes:
+  postgres_data:
+  minio_data:
